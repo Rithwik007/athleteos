@@ -1,0 +1,60 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>AthleteOS — sports intelligence assistant</title>
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><circle cx='16' cy='16' r='14' fill='%232f6fed'/><path d='M9 20l5-9 4 6 3-4 3 7' stroke='white' stroke-width='2.4' fill='none' stroke-linecap='round' stroke-linejoin='round'/></svg>">
+  <link rel="stylesheet" href="/static/styles.css">
+</head>
+<body>
+  <header class="top">
+    <div class="brand">
+      <span class="logo" aria-hidden="true"></span>
+      <div>
+        <h1>AthleteOS</h1>
+        <p class="sub">Ask about international cricketers and Indian Olympians. Every answer is cited.</p>
+      </div>
+    </div>
+    <dl class="stats" id="stats" aria-label="Live service stats">
+      <div><dt>Questions</dt><dd id="s-req">0</dd></div>
+      <div><dt>p50 latency</dt><dd id="s-p50">–</dd></div>
+      <div><dt>Avg cost</dt><dd id="s-cost">–</dd></div>
+      <div><dt>Status</dt><dd id="s-status">…</dd></div>
+    </dl>
+  </header>
+
+  <main class="layout">
+    <section class="chat" aria-live="polite">
+      <div id="messages" class="messages">
+        <div class="empty" id="empty">
+          <h2>What do you want to know?</h2>
+          <p>Lists and counts are answered with exact SQL. Profile questions use hybrid semantic search.
+             Every source is linked to the athlete record it came from.</p>
+          <div class="examples" id="examples"></div>
+        </div>
+      </div>
+      <form id="ask" class="composer" autocomplete="off">
+        <label for="q" class="sr-only">Your question</label>
+        <input id="q" name="q" maxlength="500" placeholder="e.g. Which Indian wrestlers won Olympic medals?" required>
+        <button type="submit" id="send">Ask</button>
+      </form>
+    </section>
+  </main>
+
+  <template id="tpl-assistant">
+    <article class="msg assistant">
+      <div class="answer"></div>
+      <div class="sources"></div>
+      <div class="meta"></div>
+      <details class="trace">
+        <summary>How this was answered</summary>
+        <ol class="steps"></ol>
+        <pre class="sql-block" hidden></pre>
+      </details>
+    </article>
+  </template>
+
+  <script src="/static/app.js" defer></script>
+</body>
+</html>
