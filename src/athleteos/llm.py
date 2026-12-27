@@ -46,17 +46,18 @@ class Usage:
 class LLM:
     def __init__(self, settings: Settings, client: Groq | None = None):
         self.s = settings
-        if client is None and not settings.groq_api_key:
-            raise LLMError("GROQ_API_KEY is not configured")
-        self.client = client or Groq(
-            api_key=settings.groq_api_key, timeout=settings.llm_timeout_s, max_retries=0
-        )
+        # Without a key the app still boots (health, UI, search); LLM calls fail with a clear message.
+        if client is None and settings.groq_api_key:
+            client = Groq(api_key=settings.groq_api_key, timeout=settings.llm_timeout_s, max_retries=0)
+        self.client = client
 
     def _cost(self, model: str, prompt: int, completion: int) -> float:
         p_in, p_out = self.s.price_per_m.get(model, (0.0, 0.0))
         return round((prompt * p_in + completion * p_out) / 1_000_000, 8)
 
     def _call(self, step: str, usage: Usage | None, **kwargs: Any):
+        if self.client is None:
+            raise LLMError("The assistant is not configured yet (missing GROQ_API_KEY).")
         delay = 1.0
         for attempt in range(self.s.llm_max_retries + 1):
             start = time.perf_counter()

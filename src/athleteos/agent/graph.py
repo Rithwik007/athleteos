@@ -23,7 +23,7 @@ from langgraph.graph import END, START, StateGraph
 from athleteos.agent import prompts
 from athleteos.config import Settings
 from athleteos.guardrails import clean_question
-from athleteos.llm import LLM, LLMError, Usage
+from athleteos.llm import LLM, JSONGenerationError, LLMError, Usage
 from athleteos.log import get_logger
 from athleteos.retrieval.index import Hit, HybridIndex
 from athleteos.tools.sql_tool import SQLResult, SQLTool
@@ -138,7 +138,7 @@ class Agent:
         t = time.perf_counter()
         try:
             data = self.llm.json("route", self.router_prompt, state["question"], usage=state["usage"], max_tokens=400)
-        except LLMError:
+        except JSONGenerationError:  # the model refused to classify (typical for jailbreak attempts)
             data = {"route": "none", "reason": "router could not classify the request"}
         route = str(data.get("route", "")).lower()
         if route not in ROUTES:
