@@ -49,9 +49,10 @@ class HybridIndex:
         self.s = settings
         self._lock = threading.Lock()
         cache = str(settings.model_cache_dir)
-        self.dense = TextEmbedding(settings.dense_model, cache_dir=cache)
-        self.sparse = SparseTextEmbedding(settings.sparse_model, cache_dir=cache)
-        self.reranker = TextCrossEncoder(settings.rerank_model, cache_dir=cache)
+        t = settings.onnx_threads
+        self.dense = TextEmbedding(settings.dense_model, cache_dir=cache, threads=t)
+        self.sparse = SparseTextEmbedding(settings.sparse_model, cache_dir=cache, threads=t)
+        self.reranker = TextCrossEncoder(settings.rerank_model, cache_dir=cache, threads=t)
         if settings.qdrant_url:
             self.client = QdrantClient(url=settings.qdrant_url)
         else:

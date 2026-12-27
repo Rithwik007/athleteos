@@ -1,0 +1,16 @@
+# Render blueprint: free Docker web service built from this repo.
+# After creating the service, add GROQ_API_KEY in the Render dashboard (Environment tab).
+services:
+  - type: web
+    name: athleteos
+    runtime: docker
+    plan: free
+    healthCheckPath: /api/health
+    autoDeploy: true
+    envVars:
+      - key: GROQ_API_KEY
+        sync: false
+      - key: ATHLETEOS_ONNX_THREADS
+        value: "1"          # keeps RAM under the free 512 MB instance
+      - key: ATHLETEOS_TRUST_PROXY
+        value: "true"       # rate-limit by the real client IP behind Render's proxy

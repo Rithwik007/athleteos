@@ -52,6 +52,7 @@ class Settings(BaseSettings):
     rerank_candidates: int = 12  # fused candidates sent to the cross-encoder (CPU cost driver)
     top_k: int = 5
     rerank_threshold: float = 0.0  # ms-marco logits: > 0 means "relevant"
+    onnx_threads: int | None = None  # set 1 on small instances: ~100 MB less RAM, slightly slower
     qdrant_url: str = ""  # empty = embedded local storage under var/qdrant
 
     # SQL tool
