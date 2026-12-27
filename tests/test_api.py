@@ -48,5 +48,6 @@ def test_validation_and_health(client):
     h = client.get("/api/health").json()
     assert h["status"] == "ok" and h["data"]["cricketers"] == 129
     assert client.get("/").status_code == 200
+    assert client.head("/").status_code == 200  # platform port probes use HEAD
     assert client.get("/static/app.js").status_code == 200
     assert client.get("/api/examples").json()
