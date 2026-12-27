@@ -1,5 +1,9 @@
 # AthleteOS
 
+[![ci](https://github.com/Rithwik007/athleteos/actions/workflows/ci.yml/badge.svg)](https://github.com/Rithwik007/athleteos/actions/workflows/ci.yml)
+
+**Live demo:** https://athleteos-61n7.onrender.com (free instance: the first request after idle takes ~1 min to wake)
+
 **An agentic sports-intelligence assistant.** Ask about 129 international cricketers and 22 Indian
 Olympians. A LangGraph agent picks the right tool for each question — **exact text-to-SQL** for lists,
 counts and rankings, **hybrid semantic search** for profiles — and every answer carries **citations
@@ -16,7 +20,7 @@ verified in code** against the evidence the model was shown.
 | **Evals** | Golden set generated from ground truth, 6 metrics, thresholds gate CI |
 | **Observability** | Per-request trace (route, steps, tokens, latency, cost), `/api/stats`, optional Langfuse export |
 | **Interfaces** | Web UI, REST API, CLI, MCP server (Claude Desktop / Cursor) |
-| **Ops** | ONNX embeddings (no PyTorch), Docker + compose, GitHub Actions |
+| **Ops** | ONNX embeddings (no PyTorch), Docker + compose, GitHub Actions (lint, tests, image build + boot check, eval gate), Render deploy |
 
 ## Results
 
@@ -85,7 +89,7 @@ python -m athleteos ask "Which Indian Olympians won medals at Paris 2024?"
 python -m athleteos ingest          # force a rebuild
 python -m athleteos build-golden    # regenerate evals/golden.jsonl from the data
 python -m athleteos eval --pause 2  # run evals; exits 1 if a threshold is missed
-pytest -q                           # 41 offline tests (no API calls)
+pytest -q                           # 43 offline tests (no API calls)
 ```
 
 ### Docker
@@ -96,6 +100,14 @@ docker compose up --build           # API + Qdrant server, http://localhost:8000
 
 Models are baked into the image, so containers start without downloading anything. The image runs
 as a non-root user and has a health check on `/api/health`.
+
+### Deploy on Render (free)
+
+The repo includes [`render.yaml`](render.yaml). Create a web service from this repo (runtime Docker,
+plan Free, health check `/api/health`), then add `GROQ_API_KEY` under **Environment**. Every push to
+`main` redeploys. Two choices keep it inside the free 512 MB / 0.1 CPU instance:
+`ATHLETEOS_ONNX_THREADS=1` (model RAM about 390 → 296 MB, measured), and an index **prebuilt into the image**,
+so a cold start takes about 7 s of app startup instead of about 49 s re-embedding every record.
 
 ### MCP (Claude Desktop, Cursor, …)
 
@@ -148,7 +160,7 @@ src/athleteos/
   web/                   dependency-free web UI
   mcp_server.py          MCP tools
   evaluation.py          golden-set builder, scorer, CI gate
-tests/                   41 tests: ingest, guardrails, citations, agent, API, evals, retrieval
+tests/                   43 tests: ingest, guardrails, citations, agent, API, evals, retrieval
 evals/golden.jsonl       generated ground-truth questions
 PLAN.md                  milestones and design decisions
 ```

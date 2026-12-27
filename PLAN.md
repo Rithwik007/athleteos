@@ -137,10 +137,10 @@ in both SQL results and the vector index.
 |---|---|---|
 | M1 Foundation & data | ✅ done | `tests/test_ingest.py` (129 / 22 / medal alignment) |
 | M2 Hybrid retrieval | ✅ done | `tests/test_retrieval.py`; off-topic → no hits |
-| M3 Agent | ✅ done | `tests/test_agent.py` (9 scenarios), live eval routing 1.00 |
+| M3 Agent | ✅ done | `tests/test_agent.py` (11 scenarios), live eval routing 1.00 |
 | M4 API, UI, MCP | ✅ done | `tests/test_api.py`; UI checked in a browser; MCP checked with a real stdio client |
-| M5 Guardrails, evals, observability | ✅ built; eval latency gate open | quality metrics 1.00; p95 14 s on the free tier (throttling now tracked separately) |
-| M6 Ship | 🟡 files ready | Dockerfile, compose and CI written; not yet run (no Docker on the dev machine); not deployed |
+| M5 Guardrails, evals, observability | ✅ built; eval latency gate open | quality metrics 1.00; p95 14 s on the free tier (throttle time now tracked separately) |
+| M6 Ship | ✅ deployed, waiting for the key | GitHub repo with green CI (tests + Docker build/boot); live on Render at https://athleteos-61n7.onrender.com |
 
-Next: fresh full eval run on new quota → `docker compose up` → push to GitHub with the
-`GROQ_API_KEY` secret → deploy (Render / Railway / Fly / VM).
+Owner actions left: add `GROQ_API_KEY` in Render (Environment) and as a GitHub Actions secret (enables
+the eval job); run a fresh full eval once the Groq daily quota resets and update the README numbers.

@@ -178,7 +178,15 @@ async function refreshStats() {
       fetch("/api/health").then((r) => r.json()),
       fetch("/api/stats").then((r) => r.json()),
     ]);
-    $("#s-status").textContent = h.status === "ok" ? "online" : h.status;
+    $("#s-status").textContent = h.status !== "ok" ? h.status : (h.llm_configured ? "online" : "no LLM key");
+    if (h.status === "ok" && !h.llm_configured && !$("#notice")) {
+      const n = document.createElement("div");
+      n.id = "notice";
+      n.className = "notice";
+      n.textContent = "Search and data are loaded, but the language model is not configured on this server " +
+        "(GROQ_API_KEY missing), so questions can't be answered yet.";
+      messages.prepend(n);
+    }
     $("#s-req").textContent = s.requests ?? 0;
     $("#s-p50").textContent = s.latency_p50_s ? `${s.latency_p50_s.toFixed(2)} s` : "–";
     $("#s-cost").textContent = s.avg_cost_usd ? fmtCost(s.avg_cost_usd) : "–";
