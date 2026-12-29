@@ -5,6 +5,7 @@ from __future__ import annotations
 import os
 from functools import lru_cache
 from pathlib import Path
+from typing import Literal
 
 from pydantic import AliasChoices, Field
 from pydantic_settings import BaseSettings, SettingsConfigDict
@@ -20,11 +21,18 @@ class Settings(BaseSettings):
         extra="ignore",
     )
 
-    # Provider
+    # Provider. "auto" picks Groq if GROQ_API_KEY is set, otherwise Gemini if GEMINI_API_KEY is set.
+    provider: Literal["auto", "groq", "gemini"] = "auto"
     groq_api_key: str = Field(default="", validation_alias=AliasChoices("GROQ_API_KEY", "ATHLETEOS_GROQ_API_KEY"))
-    answer_model: str = "openai/gpt-oss-120b"
-    fast_model: str = "openai/gpt-oss-20b"
-    guard_model: str = "meta-llama/llama-prompt-guard-2-86m"
+    gemini_api_key: str = Field(
+        default="", validation_alias=AliasChoices("GEMINI_API_KEY", "GOOGLE_API_KEY", "ATHLETEOS_GEMINI_API_KEY")
+    )
+    gemini_base_url: str = "https://generativelanguage.googleapis.com/v1beta/openai/"
+    # Empty = provider default. For Gemini the newest stable Flash / Flash-Lite models are discovered at
+    # startup from the provider's model list, so a retired model name can't silently break the app.
+    answer_model: str = ""
+    fast_model: str = ""
+    guard_model: str = ""  # dedicated injection classifier (Groq: Llama Prompt Guard 2). Empty on Gemini.
     guard_enabled: bool = True
     guard_threshold: float = 0.8
     llm_timeout_s: float = 30.0
@@ -69,6 +77,18 @@ class Settings(BaseSettings):
     langfuse_public_key: str = Field(default="", validation_alias="LANGFUSE_PUBLIC_KEY")
     langfuse_secret_key: str = Field(default="", validation_alias="LANGFUSE_SECRET_KEY")
     langfuse_host: str = Field(default="https://cloud.langfuse.com", validation_alias="LANGFUSE_HOST")
+
+    @property
+    def active_provider(self) -> str:
+        if self.provider != "auto":
+            return self.provider
+        if self.groq_api_key:
+            return "groq"
+        return "gemini" if self.gemini_api_key else "groq"
+
+    @property
+    def api_key(self) -> str:
+        return self.groq_api_key if self.active_provider == "groq" else self.gemini_api_key
 
     @property
     def db_path(self) -> Path:

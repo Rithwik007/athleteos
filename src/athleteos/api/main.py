@@ -168,8 +168,10 @@ def health() -> dict[str, Any]:
         "status": "ok" if rt else "starting",
         "data": rt.counts if rt else None,
         "fingerprint": rt.fingerprint if rt else None,
-        "models": {"answer": settings.answer_model, "fast": settings.fast_model, "guard": settings.guard_model},
-        "llm_configured": bool(settings.groq_api_key),
+        "provider": settings.active_provider,
+        "models": {"answer": settings.answer_model, "fast": settings.fast_model,
+                   "guard": settings.guard_model or "router flag"},
+        "llm_configured": bool(settings.api_key),
     }
 
 

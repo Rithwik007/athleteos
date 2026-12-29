@@ -76,7 +76,7 @@ flowchart LR
 ```bash
 python -m venv .venv && . .venv/bin/activate      # Windows: .venv\Scripts\activate
 pip install -e ".[dev]"
-cp .env.example .env                              # add GROQ_API_KEY
+cp .env.example .env                              # add GEMINI_API_KEY (or GROQ_API_KEY)
 python -m athleteos serve                         # http://127.0.0.1:8000
 ```
 
@@ -104,7 +104,7 @@ as a non-root user and has a health check on `/api/health`.
 ### Deploy on Render (free)
 
 The repo includes [`render.yaml`](render.yaml). Create a web service from this repo (runtime Docker,
-plan Free, health check `/api/health`), then add `GROQ_API_KEY` under **Environment**. Every push to
+plan Free, health check `/api/health`), then add `GEMINI_API_KEY` (or `GROQ_API_KEY`) under **Environment**. Every push to
 `main` redeploys. Two choices keep it inside the free 512 MB / 0.1 CPU instance:
 `ATHLETEOS_ONNX_THREADS=1` (model RAM about 390 → 296 MB, measured), and an index **prebuilt into the image**,
 so a cold start takes about 7 s of app startup instead of about 49 s re-embedding every record.
@@ -138,6 +138,23 @@ next to the API, set `ATHLETEOS_QDRANT_URL` to a Qdrant server (as `docker-compo
 Repeated questions are served from a one-hour answer cache, which saves provider quota for popular
 example questions.
 
+## LLM providers
+
+Set **one** key; the provider is chosen automatically (`ATHLETEOS_PROVIDER=auto`): Groq when
+`GROQ_API_KEY` is set, otherwise Gemini when `GEMINI_API_KEY` is set. To force one, set
+`ATHLETEOS_PROVIDER=gemini` or `groq`.
+
+| | Groq | Gemini |
+|---|---|---|
+| Answer model | `openai/gpt-oss-120b` | newest stable `gemini-X.Y-flash`, discovered at startup |
+| Router / SQL model | `openai/gpt-oss-20b` | newest stable `gemini-X.Y-flash-lite` |
+| Injection check | Llama Prompt Guard 2 **and** the router's `prompt_injection` flag | router's `prompt_injection` flag |
+| API | Groq SDK | `openai` SDK on Google's OpenAI-compatible endpoint |
+
+Model discovery is deliberate: a provider retiring a model name is what broke the original prototype.
+If a model rejects an optional parameter (for example `reasoning_effort`), the client drops it for that
+model and retries instead of failing. `/api/health` shows the active provider and models.
+
 ## Configuration
 
 All settings live in [`src/athleteos/config.py`](src/athleteos/config.py) and can be overridden with
@@ -154,7 +171,7 @@ src/athleteos/
   tools/sql_tool.py      text-to-SQL with validation, timeout and self-repair
   agent/graph.py         LangGraph agent + citation verification
   guardrails.py          input checks, SQL AST allow-list
-  llm.py                 Groq client: JSON mode, retries, retry-after, cost accounting
+  llm.py                 Groq / Gemini client: JSON mode, retries, model discovery, cost accounting
   telemetry.py           JSONL traces, stats, optional Langfuse
   api/main.py            FastAPI app, rate limit, cache, security headers
   web/                   dependency-free web UI
@@ -170,4 +187,4 @@ PLAN.md                  milestones and design decisions
 - Data is two spreadsheets (151 athletes). The pipeline is built so rulebooks or anti-doping PDFs can be
   added to the same hybrid index (see the stretch goals in `PLAN.md`).
 - The rate limiter and answer cache are in-memory. Use Redis when running more than one replica.
-- The free Groq tier allows about 25–30 questions per day per model; use a paid tier for a public demo.
+- Free LLM tiers have small daily quotas (Groq: about 25–30 questions per day). Use a paid tier for a busy public demo.

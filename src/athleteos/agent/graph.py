@@ -41,6 +41,7 @@ class State(TypedDict, total=False):
     blocked: bool
     block_reason: str
     route: str
+    router_injection: bool
     search_query: str
     kind: str | None
     sql: SQLResult | None
@@ -124,8 +125,9 @@ class Agent:
 
     def guard(self, state: State) -> State:
         t = time.perf_counter()
-        if not self.s.guard_enabled:
-            return {"blocked": False, "steps": [_step("guard", t, skipped=True)]}
+        if not self.s.guard_enabled or not self.llm.has_guard_model:
+            # No dedicated classifier (e.g. Gemini): the router's prompt_injection flag is the check.
+            return {"blocked": False, "steps": [_step("guard", t, skipped="router flag only")]}
         try:
             score = self.llm.injection_score(state["question"], state["usage"])
         except LLMError:
@@ -145,10 +147,14 @@ class Agent:
             route = "both"  # safest fallback: gather all evidence
         kind = data.get("kind") if data.get("kind") in {"cricketer", "olympian"} else None
         query = str(data.get("search_query") or state["question"])
-        return {"route": route, "kind": kind, "search_query": query,
-                "steps": [_step("route", t, route=route, kind=kind, reason=data.get("reason", ""))]}
+        injection = data.get("prompt_injection") is True and self.s.guard_enabled
+        return {"route": route, "kind": kind, "search_query": query, "router_injection": injection,
+                "steps": [_step("route", t, route=route, kind=kind, injection=injection,
+                                reason=data.get("reason", ""))]}
 
     def dispatch(self, state: State) -> State:
+        if state.get("router_injection") and not state.get("blocked"):
+            return {"blocked": True, "block_reason": "prompt_injection (router)"}
         return {}
 
     def next_after_dispatch(self, state: State) -> list[str] | str:

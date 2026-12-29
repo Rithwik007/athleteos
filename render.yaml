@@ -1,5 +1,5 @@
 # Render blueprint: free Docker web service built from this repo.
-# After creating the service, add GROQ_API_KEY in the Render dashboard (Environment tab).
+# After creating the service, add GEMINI_API_KEY (or GROQ_API_KEY) in the Render dashboard (Environment tab).
 services:
   - type: web
     name: athleteos
@@ -8,7 +8,7 @@ services:
     healthCheckPath: /api/health
     autoDeploy: true
     envVars:
-      - key: GROQ_API_KEY
+      - key: GEMINI_API_KEY
         sync: false
       - key: ATHLETEOS_ONNX_THREADS
         value: "1"          # keeps RAM under the free 512 MB instance

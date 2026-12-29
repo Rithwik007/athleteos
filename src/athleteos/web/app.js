@@ -93,7 +93,7 @@ function renderAssistant(pending, data) {
     `<span class="badge ${escapeHtml(route)}">${escapeHtml(route)}</span>`,
     `<span>${(data.latency_s ?? 0).toFixed(2)} s</span>`,
     `<span>${data.tokens ?? 0} tokens</span>`,
-    `<span>${fmtCost(data.cost_usd)}</span>`,
+    data.cost_usd > 0 ? `<span>${fmtCost(data.cost_usd)}</span>` : "", // unknown pricing (e.g. free tier) shows nothing
     data.grounded ? "<span>grounded ✓</span>" : "",
     data.cached ? "<span>cached</span>" : "",
   ].join("");
@@ -184,7 +184,7 @@ async function refreshStats() {
       n.id = "notice";
       n.className = "notice";
       n.textContent = "Search and data are loaded, but the language model is not configured on this server " +
-        "(GROQ_API_KEY missing), so questions can't be answered yet.";
+        "(set GEMINI_API_KEY or GROQ_API_KEY), so questions can't be answered yet.";
       messages.prepend(n);
     }
     $("#s-req").textContent = s.requests ?? 0;

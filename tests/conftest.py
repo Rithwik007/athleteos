@@ -21,7 +21,8 @@ def settings(tmp_path: Path, raw_dir: Path) -> Settings:
     raw = tmp_path / "raw"
     shutil.copytree(raw_dir, raw)
     return Settings(
-        groq_api_key="test-key", raw_data_dir=raw, var_dir=tmp_path / "var",
+        _env_file=None,  # never pick up real keys from .env in tests
+        groq_api_key="test-key", gemini_api_key="", raw_data_dir=raw, var_dir=tmp_path / "var",
         model_cache_dir=PROJECT_ROOT / "var" / "models", guard_enabled=True,
     )
 
@@ -35,6 +36,8 @@ def db(settings: Settings):
 
 class FakeLLM:
     """Scripted stand-in for the Groq client: responses are queued per step name."""
+
+    has_guard_model = True
 
     def __init__(self, script: dict[str, list[Any]] | None = None, injection: float = 0.0):
         self.script = {k: list(v) for k, v in (script or {}).items()}
