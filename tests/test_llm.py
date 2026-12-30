@@ -85,3 +85,44 @@ def test_groq_defaults_unchanged():
     s = make_settings(groq_api_key="g")
     LLM(s, client=SimpleNamespace())
     assert s.answer_model == "openai/gpt-oss-120b" and s.guard_model.startswith("meta-llama/")
+
+
+def server_error(code=503):
+    resp = httpx.Response(code, request=httpx.Request("POST", "https://example.test"))
+    return openai.InternalServerError("overloaded", response=resp, body=None)
+
+
+def test_answer_model_fails_over_to_fast_model_and_cools_down(monkeypatch):
+    monkeypatch.setattr("athleteos.llm.time.sleep", lambda s: None)
+    s = make_settings(gemini_api_key="k")
+    client, chat = gemini_client([server_error(), server_error(),  # answer model: 503 twice
+                                  ok('{"answer": "fine"}'),          # fast model succeeds
+                                  ok('{"answer": "again"}')])        # next call skips answer model
+    llm = LLM(s, client=client)
+    assert llm.json("answer", "sys", "q", model=s.answer_model) == {"answer": "fine"}
+    assert [k["model"] for k in chat.kwargs] == ["gemini-3.8-flash", "gemini-3.8-flash", "gemini-3.5-flash-lite"]
+    assert llm.json("answer", "sys", "q", model=s.answer_model) == {"answer": "again"}
+    assert chat.kwargs[-1]["model"] == "gemini-3.5-flash-lite"  # answer model is in cooldown
+
+
+def test_timeout_fails_over_immediately():
+    s = make_settings(gemini_api_key="k")
+    timeout = openai.APITimeoutError(request=httpx.Request("POST", "https://example.test"))
+    client, chat = gemini_client([timeout, ok('{"ok": true}')])
+    llm = LLM(s, client=client)
+    assert llm.json("answer", "sys", "q", model=s.answer_model) == {"ok": True}
+    assert [k["model"] for k in chat.kwargs] == ["gemini-3.8-flash", "gemini-3.5-flash-lite"]
+
+
+def test_all_models_down_raises_friendly_error(monkeypatch):
+    monkeypatch.setattr("athleteos.llm.time.sleep", lambda s: None)
+    from athleteos.llm import ModelUnavailable
+    s = make_settings(gemini_api_key="k")
+    client, _ = gemini_client([server_error()] * 4)
+    llm = LLM(s, client=client)
+    try:
+        llm.json("answer", "sys", "q", model=s.answer_model)
+    except ModelUnavailable as e:
+        assert "temporarily unavailable" in str(e)
+    else:
+        raise AssertionError("expected ModelUnavailable")

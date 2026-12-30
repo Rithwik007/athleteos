@@ -23,6 +23,8 @@ log = get_logger("llm")
 _RATE_LIMIT = (groq.RateLimitError, openai.RateLimitError)
 _CONNECTION = (groq.APIConnectionError, openai.APIConnectionError)
 _STATUS = (groq.APIStatusError, openai.APIStatusError)
+_TIMEOUT = (groq.APITimeoutError, openai.APITimeoutError)
+MODEL_COOLDOWN_S = 300.0  # skip a model that just failed with 5xx/timeout for this long
 
 GROQ_DEFAULTS = {
     "answer": "openai/gpt-oss-120b",
@@ -42,6 +44,10 @@ class LLMError(RuntimeError):
 
 class JSONGenerationError(LLMError):
     """The provider could not produce valid JSON (e.g. the model refused)."""
+
+
+class ModelUnavailable(LLMError):
+    """The model is overloaded, erroring (5xx) or timing out. Another model may still work."""
 
 
 @dataclass
@@ -120,6 +126,7 @@ class LLM:
                 )
         self.client = client
         self._unsupported: dict[str, set[str]] = {}  # model -> params the provider rejected
+        self._cooldown: dict[str, float] = {}  # model -> monotonic time until which it is skipped
         self._resolve_models()
 
     # ------------------------------------------------------------------ setup
@@ -166,6 +173,10 @@ class LLM:
             start = time.perf_counter()
             try:
                 resp = self.client.chat.completions.create(**kwargs)
+            except _TIMEOUT as e:
+                # A timeout already cost llm_timeout_s; retrying the same model rarely helps.
+                log.warning("llm timeout", extra={"data": {"step": step, "model": model}})
+                raise ModelUnavailable("The language model timed out.") from e
             except _RATE_LIMIT + _CONNECTION as e:
                 wait = delay
                 if isinstance(e, _RATE_LIMIT):
@@ -195,11 +206,13 @@ class LLM:
                     continue
                 log.error("llm status error",
                           extra={"data": {"step": step, "status": e.status_code, "error": msg[:300]}})
-                if 500 <= e.status_code < 600 and attempt < self.s.llm_max_retries:
-                    time.sleep(delay)
-                    delay *= 2
-                    attempt += 1
-                    continue
+                if 500 <= e.status_code < 600:
+                    if attempt < 1:  # one quick retry, then let the caller fail over to another model
+                        time.sleep(delay)
+                        delay *= 2
+                        attempt += 1
+                        continue
+                    raise ModelUnavailable("The language model is temporarily unavailable.") from e
                 if e.status_code in (401, 403):
                     raise LLMError("The language model rejected the API key. Check the key set on the server.") from e
                 if e.status_code == 404:
@@ -225,15 +238,29 @@ class LLM:
     ) -> dict[str, Any]:
         """Call the model in JSON mode and parse the object. One repair attempt on bad JSON."""
         model = model or self.s.fast_model
+        # Failover chain: requested model, then the fast model. Models in cooldown are skipped.
+        chain = list(dict.fromkeys([model, self.s.fast_model]))
+        now = time.monotonic()
+        available = [m for m in chain if self._cooldown.get(m, 0) <= now] or chain[-1:]
         messages = [{"role": "system", "content": system}, {"role": "user", "content": user}]
         token_param = "max_completion_tokens" if self.provider == "groq" else "max_tokens"
         for _ in range(2):
             try:
-                resp = self._call(
-                    step, usage, model=model, messages=list(messages), temperature=0,
-                    response_format={"type": "json_object"}, reasoning_effort="low",
-                    **{token_param: max_tokens},
-                )
+                resp = None
+                for i, m in enumerate(available):
+                    try:
+                        resp = self._call(
+                            step, usage, model=m, messages=list(messages), temperature=0,
+                            response_format={"type": "json_object"}, reasoning_effort="low",
+                            **{token_param: max_tokens},
+                        )
+                        break
+                    except ModelUnavailable:
+                        self._cooldown[m] = time.monotonic() + MODEL_COOLDOWN_S
+                        if i == len(available) - 1:
+                            raise
+                        log.warning("model failover", extra={"data": {"step": step, "from": m,
+                                                                      "to": available[i + 1]}})
             except JSONGenerationError:
                 messages = messages[:2] + [{"role": "user", "content": "Reply with only a valid JSON object."}]
                 continue
